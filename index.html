@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Trading Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  /* ── COLE SUA URL DO APPS SCRIPT NA VARIÁVEL API_URL NO SCRIPT ABAIXO ── */
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{
+    --bg:#090e1a;
+    --surface:#0f1726;
+    --surface2:#151f33;
+    --border:#1e2d4a;
+    --gold:#f0b429;
+    --green:#00d97e;
+    --red:#ff4d6a;
+    --blue:#4da6ff;
+    --text:#e8edf5;
+    --muted:#5a6f8a;
+    --font:'Syne',sans-serif;
+    --mono:'JetBrains Mono',monospace;
+  }
+  body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden;}
+
+  /* ── HEADER ── */
+  .header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:100;}
+  .logo{font-size:18px;font-weight:800;letter-spacing:-0.5px;color:var(--gold);}
+  .logo span{color:var(--text);font-weight:400;}
+  .header-right{display:flex;align-items:center;gap:10px;}
+  .badge-live{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--green);font-family:var(--mono);}
+  .dot-live{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+  /* ── NAV TABS ── */
+  .tabs{display:flex;gap:4px;padding:12px 16px;overflow-x:auto;background:var(--surface);border-bottom:1px solid var(--border);}
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{padding:6px 14px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;border:1px solid transparent;color:var(--muted);transition:all .2s;font-family:var(--font);}
+  .tab.active{background:var(--gold);color:#000;border-color:var(--gold);}
+  .tab:hover:not(.active){color:var(--text);border-color:var(--border);}
+
+  /* ── MAIN ── */
+  .main{padding:16px;max-width:600px;margin:0 auto;}
+
+  /* ── CARDS ── */
+  .cards-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;}
+  .card-full{grid-column:1/-1;}
+  .card-label{font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;}
+  .card-value{font-size:22px;font-weight:700;font-family:var(--mono);letter-spacing:-1px;}
+  .card-value.green{color:var(--green);}
+  .card-value.red{color:var(--red);}
+  .card-value.gold{color:var(--gold);}
+  .card-value.blue{color:var(--blue);}
+  .card-sub{font-size:11px;color:var(--muted);margin-top:3px;font-family:var(--mono);}
+
+  /* ── CHART ── */
+  .chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;}
+  .chart-title{font-size:12px;color:var(--muted);font-family:var(--mono);margin-bottom:12px;letter-spacing:.06em;text-transform:uppercase;}
+  canvas{max-height:180px;}
+
+  /* ── LANÇAR RESULTADO ── */
+  .lancar-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;}
+  .lancar-title{font-size:13px;font-weight:700;color:var(--gold);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+  .form-row{margin-bottom:12px;}
+  .form-label{font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px;display:block;}
+  .form-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-family:var(--mono);font-size:14px;outline:none;transition:border .2s;}
+  .form-input:focus{border-color:var(--gold);}
+  .form-input::placeholder{color:var(--muted);}
+  .btn-primary{width:100%;background:var(--gold);color:#000;border:none;border-radius:8px;padding:13px;font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;transition:opacity .2s;}
+  .btn-primary:hover{opacity:.85;}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed;}
+
+  /* ── HISTÓRICO ── */
+  .hist-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:16px;}
+  .hist-header{padding:12px 16px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted);font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;}
+  .hist-row{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:13px;}
+  .hist-row:last-child{border-bottom:none;}
+  .hist-dia{color:var(--muted);font-size:11px;min-width:60px;}
+  .hist-res{font-weight:600;}
+  .hist-res.pos{color:var(--green);}
+  .hist-res.neg{color:var(--red);}
+  .hist-saldo{color:var(--blue);font-size:12px;}
+  .hist-obs{color:var(--muted);font-size:11px;text-align:right;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  /* ── MENSAL RESUMO (dashboard) ── */
+  .mes-row{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px;}
+  .mes-row:last-child{border-bottom:none;}
+  .mes-nome{font-weight:700;font-family:var(--font);min-width:50px;}
+  .mes-total{font-family:var(--mono);font-weight:600;}
+  .mes-pct{font-family:var(--mono);font-size:12px;}
+
+  /* ── LOADING / TOAST ── */
+  .loading{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--muted);font-family:var(--mono);font-size:13px;gap:10px;}
+  .spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 20px;font-size:13px;font-family:var(--mono);z-index:999;display:none;white-space:nowrap;}
+  .toast.show{display:block;animation:fadeup .3s ease;}
+  .toast.ok{border-color:var(--green);color:var(--green);}
+  .toast.err{border-color:var(--red);color:var(--red);}
+  @keyframes fadeup{from{opacity:0;transform:translateX(-50%) translateY(10px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
+
+  /* ── SELETOR DIA ── */
+  select.form-input{appearance:none;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">TRADE<span>TRACK</span></div>
+  <div class="header-right">
+    <div class="badge-live"><div class="dot-live"></div>LIVE</div>
+  </div>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="main" id="main">
+  <div class="loading"><div class="spinner"></div>Carregando...</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  ⚠️  COLE AQUI A URL DO SEU APPS SCRIPT APÓS IMPLANTAR
+// ══════════════════════════════════════════════════════════
+const API_URL = "https://script.google.com/macros/s/AKfycbyLRtDzSQQLwcnZ-SXoootNvq5_1RmuGO9jUIMWxwcH4d7Q9Pd0kLOdEoxiPtR9u-oc/exec";
+// ══════════════════════════════════════════════════════════
+
+const MESES = ["Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const MESES_NOMES = ["Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const CAPITAL = 500;
+let abaAtual = "dashboard";
+let chartInstance = null;
+let dadosCache = {};
+
+// ── Utils ──────────────────────────────────────────────────
+const fmt = (v, decimais=2) => {
+  const n = parseFloat(v)||0;
+  return (n>=0?"+":``) + `$${Math.abs(n).toFixed(decimais)}`;
+};
+const fmtDolar = v => `$${parseFloat(v||0).toFixed(2)}`;
+const fmtPct = v => `${parseFloat(v||0).toFixed(2)}%`;
+const cor = v => parseFloat(v)>=0?"green":"red";
+
+function toast(msg, tipo="ok"){
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = `toast show ${tipo}`;
+  setTimeout(()=>el.className="toast",3000);
+}
+
+async function api(params){
+  const url = API_URL+"?"+new URLSearchParams(params);
+  const r = await fetch(url);
+  return r.json();
+}
+
+// ── Tabs ───────────────────────────────────────────────────
+function renderTabs(){
+  const tabs = document.getElementById("tabs");
+  const itens = [{id:"dashboard",label:"Dashboard"},...MESES.map((m,i)=>({id:m,label:MESES_NOMES[i]}))];
+  tabs.innerHTML = itens.map(t=>`
+    <div class="tab ${t.id===abaAtual?"active":""}" onclick="trocarAba('${t.id}')">${t.label}</div>
+  `).join("");
+}
+
+function trocarAba(id){
+  abaAtual = id;
+  renderTabs();
+  if(id==="dashboard") renderDashboard();
+  else renderMes(id);
+}
+
+// ── Dashboard ──────────────────────────────────────────────
+async function renderDashboard(){
+  const main = document.getElementById("main");
+  main.innerHTML = `<div class="loading"><div class="spinner"></div>Carregando...</div>`;
+
+  let d;
+  try{ d = await api({action:"getDashboard"}); }
+  catch(e){ main.innerHTML=`<div class="loading">Erro ao conectar. Verifique a API_URL.</div>`; return; }
+
+  const lucro = d.totalAnual||0;
+  const pct = d.pctAnual||0;
+
+  main.innerHTML = `
+    <div class="cards-grid">
+      <div class="card card-full">
+        <div class="card-label">Saldo Atual</div>
+        <div class="card-value ${cor(lucro)}">${fmtDolar(d.saldoAtual)}</div>
+        <div class="card-sub">Capital inicial: ${fmtDolar(CAPITAL)}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Resultado Total</div>
+        <div class="card-value ${cor(lucro)}">${fmt(lucro)}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Rentabilidade</div>
+        <div class="card-value ${cor(pct)}">${fmtPct(pct)}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Dias Positivos</div>
+        <div class="card-value green">${d.diasPos||0}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Dias Negativos</div>
+        <div class="card-value red">${d.diasNeg||0}</div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Resultado por Mês</div>
+      <canvas id="chartDash"></canvas>
+    </div>
+
+    <div class="hist-card">
+      <div class="hist-header">Resumo Mensal</div>
+      ${(d.meses||[]).map(m=>`
+        <div class="mes-row">
+          <div class="mes-nome">${m.mes}</div>
+          <div class="mes-total ${cor(m.total)}">${fmt(m.total)}</div>
+          <div class="mes-pct ${cor(m.pctMensal)}">${fmtPct(m.pctMensal)}</div>
+          <div style="font-size:11px;color:var(--muted);font-family:var(--mono);">${m.diasPos}✓ ${m.diasNeg}✗</div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  // Gráfico
+  const totais = (d.meses||[]).map(m=>m.total);
+  const labels = (d.meses||[]).map(m=>m.mes);
+  renderChart("chartDash", labels, totais, "Resultado ($)");
+}
+
+// ── Mês ───────────────────────────────────────────────────
+async function renderMes(mes){
+  const main = document.getElementById("main");
+  main.innerHTML = `<div class="loading"><div class="spinner"></div>Carregando...</div>`;
+
+  let d;
+  try{ d = await api({action:"getMes", mes}); }
+  catch(e){ main.innerHTML=`<div class="loading">Erro ao conectar.</div>`; return; }
+
+  const r = d.resumo||{};
+  const dias = d.dias||[];
+  const mesIdx = MESES.indexOf(mes);
+  const diasNoMes = [31,30,31,31,30,31,30,31][mesIdx]||30;
+
+  // Select de dias
+  let opsDias = "";
+  for(let i=1;i<=diasNoMes;i++) opsDias+=`<option value="${i}">${i < 10?"0"+i:i}</option>`;
+
+  main.innerHTML = `
+    <div class="cards-grid">
+      <div class="card card-full">
+        <div class="card-label">Saldo do Mês</div>
+        <div class="card-value ${cor(r.total)}">${fmtDolar(r.saldoAtual||CAPITAL)}</div>
+        <div class="card-sub">Resultado: ${fmt(r.total||0)} (${fmtPct(r.pctMensal||0)})</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Média Diária</div>
+        <div class="card-value ${cor(r.media)} " style="font-size:18px;">${fmt(r.media||0)}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Dias +/-</div>
+        <div class="card-value blue" style="font-size:18px;">${r.diasPos||0}✓ ${r.diasNeg||0}✗</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Melhor Dia</div>
+        <div class="card-value green" style="font-size:16px;">${fmt(r.melhorDia||0)}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Pior Dia</div>
+        <div class="card-value red" style="font-size:16px;">${fmt(r.piorDia||0)}</div>
+      </div>
+    </div>
+
+    ${dias.length>0?`
+    <div class="chart-wrap">
+      <div class="chart-title">Evolução do Saldo — ${MESES_NOMES[mesIdx]}</div>
+      <canvas id="chartMes"></canvas>
+    </div>
+    `:""}
+
+    <div class="lancar-card">
+      <div class="lancar-title">⚡ Lançar Resultado</div>
+      <div class="form-row">
+        <label class="form-label">Dia</label>
+        <select class="form-input" id="inp-dia">${opsDias}</select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Resultado (USD) — use - para perda</label>
+        <input class="form-input" id="inp-valor" type="number" step="0.01" placeholder="Ex: 12.50 ou -5.00">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Observação (opcional)</label>
+        <input class="form-input" id="inp-obs" type="text" placeholder="Ex: Long EURUSD, stop ativado...">
+      </div>
+      <button class="btn-primary" id="btn-lancar" onclick="lancar('${mes}')">Registrar Operação</button>
+    </div>
+
+    ${dias.length>0?`
+    <div class="hist-card">
+      <div class="hist-header">Histórico de Operações</div>
+      ${dias.slice().reverse().map(d=>`
+        <div class="hist-row">
+          <div class="hist-dia">Dia ${d.dia}<br><span style="font-size:10px;">${d.data}</span></div>
+          <div class="hist-res ${cor(d.resultado)}">${fmt(d.resultado)}</div>
+          <div class="hist-saldo">${fmtDolar(d.saldo)}</div>
+          <div class="hist-obs">${d.obs||""}</div>
+        </div>
+      `).join("")}
+    </div>
+    `:`<div class="loading" style="padding:20px;font-size:12px;">Nenhum lançamento ainda</div>`}
+  `;
+
+  if(dias.length>0){
+    renderChart("chartMes", dias.map(d=>d.dia), dias.map(d=>d.saldo), "Saldo ($)");
+  }
+}
+
+// ── Chart ─────────────────────────────────────────────────
+function renderChart(id, labels, data, label){
+  if(chartInstance) chartInstance.destroy();
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  chartInstance = new Chart(ctx, {
+    type:"line",
+    data:{
+      labels,
+      datasets:[{
+        label,
+        data,
+        borderColor: data[data.length-1] >= (data[0]||0) ? "#00d97e" : "#ff4d6a",
+        backgroundColor: "transparent",
+        borderWidth:2,
+        pointRadius:3,
+        pointBackgroundColor:"#f0b429",
+        tension:0.3
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`$${ctx.parsed.y.toFixed(2)}`}}},
+      scales:{
+        x:{ticks:{color:"#5a6f8a",font:{size:10}},grid:{color:"#1e2d4a"}},
+        y:{ticks:{color:"#5a6f8a",font:{size:10},callback:v=>`$${v.toFixed(0)}`},grid:{color:"#1e2d4a"}}
+      }
+    }
+  });
+}
+
+// ── Lançar ────────────────────────────────────────────────
+async function lancar(mes){
+  const dia = parseInt(document.getElementById("inp-dia").value);
+  const valor = parseFloat(document.getElementById("inp-valor").value);
+  const obs = document.getElementById("inp-obs").value;
+
+  if(isNaN(valor)){toast("Digite um valor válido","err"); return;}
+
+  const btn = document.getElementById("btn-lancar");
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
+
+  try{
+    const r = await api({action:"lancarResultado", mes, dia, valor, obs});
+    if(r.ok){
+      toast(`Dia ${dia} registrado: ${fmt(valor)}`,"ok");
+      renderMes(mes);
+    } else {
+      toast("Erro: "+(r.error||"desconhecido"),"err");
+      btn.disabled=false; btn.textContent="Registrar Operação";
+    }
+  } catch(e){
+    toast("Falha na conexão com a API","err");
+    btn.disabled=false; btn.textContent="Registrar Operação";
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────
+renderTabs();
+renderDashboard();
+</script>
+</body>
+</html>
